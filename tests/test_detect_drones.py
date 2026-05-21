@@ -8,20 +8,15 @@ Run:
 """
 
 import sys
-import time
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
 
 # Add repo root to path so detect_drones.py is importable
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import detect_drones
 from detect_drones import ALERT_COOLDOWN, DRONE_CLASS_ID, play_alert, run
-
 
 # ---------------------------------------------------------------------------
 # Constants
