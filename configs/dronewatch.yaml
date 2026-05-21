@@ -1,0 +1,12 @@
+tracker_type: botsort
+track_high_thresh: 0.20    # lower = catches drone when confidence dips
+track_low_thresh: 0.05     # allows weak detections to re-match lost tracks
+new_track_thresh: 0.20     # lower = re-acquires drone faster after occlusion
+track_buffer: 90           # hold lost tracks for 3s at 30fps before dropping
+match_thresh: 0.6          # stricter IoU match = less likely to swap IDs on overlap
+fuse_score: true
+gmc_method: sparseOptFlow  # optical flow — better through close encounters
+proximity_thresh: 0.5
+appearance_thresh: 0.8
+with_reid: false
+model: auto

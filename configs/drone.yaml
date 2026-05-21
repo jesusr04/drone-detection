@@ -1,0 +1,8 @@
+path: datasets/drones
+train: images/train
+val: images/val
+nc: 3
+names:
+  0: Bird
+  1: Drone
+  2: Plane
