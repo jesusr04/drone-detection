@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 cv2 = pytest.importorskip("cv2", reason="OpenCV required for DroneWatch tests")
+pytest.importorskip("mlx.core", reason="MLX requires Apple Silicon")
 
 # Add repo root to path so detect_drones.py is importable
 sys.path.insert(0, str(Path(__file__).parent.parent))
