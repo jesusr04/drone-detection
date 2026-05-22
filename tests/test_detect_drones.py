@@ -8,24 +8,24 @@ Run:
 """
 
 import sys
-import time
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
+cv2 = pytest.importorskip("cv2", reason="OpenCV required for DroneWatch tests")
+pytest.importorskip("mlx.core", reason="MLX requires Apple Silicon")
+
 # Add repo root to path so detect_drones.py is importable
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import detect_drones
 from detect_drones import ALERT_COOLDOWN, DRONE_CLASS_ID, play_alert, run
-
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
+
 
 class TestConstants:
     def test_drone_class_id_is_1(self):
@@ -40,23 +40,24 @@ class TestConstants:
 # play_alert
 # ---------------------------------------------------------------------------
 
+
 class TestPlayAlert:
     def test_calls_afplay(self):
         with patch("detect_drones.subprocess.Popen") as mock_popen:
             play_alert()
-            mock_popen.assert_called_once_with(
-                ["afplay", "/System/Library/Sounds/Ping.aiff"]
-            )
+            mock_popen.assert_called_once_with(["afplay", "/System/Library/Sounds/Ping.aiff"])
 
 
 # ---------------------------------------------------------------------------
 # CLI argument parsing
 # ---------------------------------------------------------------------------
 
+
 class TestArgParsing:
     def _parse(self, args):
         """Parse args via argparse without executing main()."""
         import argparse
+
         parser = argparse.ArgumentParser()
         parser.add_argument("--model", default="models/yolo26n-drone.npz")
         parser.add_argument("--source", default="0")
@@ -92,6 +93,7 @@ class TestArgParsing:
 # Source type conversion
 # ---------------------------------------------------------------------------
 
+
 class TestSourceConversion:
     def test_digit_string_becomes_int(self):
         source = "0"
@@ -120,11 +122,12 @@ class TestSourceConversion:
 # Detection loop — mocked camera and model
 # ---------------------------------------------------------------------------
 
+
 def _make_mock_boxes(cls_ids, conf_scores, track_ids=None):
     """Build a mock Boxes object matching the detect_drones.py API."""
     boxes = MagicMock()
     boxes.__len__ = MagicMock(return_value=len(cls_ids))
-    boxes.cls  = np.array(cls_ids, dtype=float)
+    boxes.cls = np.array(cls_ids, dtype=float)
     boxes.conf = np.array(conf_scores, dtype=float)
     boxes.is_track = track_ids is not None
     boxes.id = np.array(track_ids, dtype=float) if track_ids is not None else None
@@ -154,12 +157,14 @@ class TestDetectionLoop:
     def _run_with_mocks(self, model, cap, save=False, waitkey_returns=None):
         """Run detect_drones.run() with cv2 and subprocess fully mocked."""
         waitkey_seq = waitkey_returns or [0, 0, ord("q")]
-        with patch("detect_drones.cv2.VideoCapture", return_value=cap), \
-             patch("detect_drones.cv2.imshow"), \
-             patch("detect_drones.cv2.waitKey", side_effect=waitkey_seq), \
-             patch("detect_drones.cv2.destroyAllWindows"), \
-             patch("detect_drones.cv2.VideoWriter") as mock_writer_cls, \
-             patch("detect_drones.play_alert") as mock_alert:
+        with (
+            patch("detect_drones.cv2.VideoCapture", return_value=cap),
+            patch("detect_drones.cv2.imshow"),
+            patch("detect_drones.cv2.waitKey", side_effect=waitkey_seq),
+            patch("detect_drones.cv2.destroyAllWindows"),
+            patch("detect_drones.cv2.VideoWriter") as mock_writer_cls,
+            patch("detect_drones.play_alert") as mock_alert,
+        ):
             run(model, source=0, conf=0.35, save=save)
         return mock_alert, mock_writer_cls
 
@@ -173,9 +178,7 @@ class TestDetectionLoop:
         mock_alert.assert_not_called()
 
     def test_alert_fires_on_drone_detection(self):
-        result = _make_mock_result(
-            cls_ids=[DRONE_CLASS_ID], conf_scores=[0.9], track_ids=[1]
-        )
+        result = _make_mock_result(cls_ids=[DRONE_CLASS_ID], conf_scores=[0.9], track_ids=[1])
         model = MagicMock()
         model.track.return_value = [result]
         cap = _make_mock_cap(frames=1)
@@ -185,7 +188,9 @@ class TestDetectionLoop:
 
     def test_no_alert_on_bird_detection(self):
         result = _make_mock_result(
-            cls_ids=[0], conf_scores=[0.9], track_ids=[2]  # Bird
+            cls_ids=[0],
+            conf_scores=[0.9],
+            track_ids=[2],  # Bird
         )
         model = MagicMock()
         model.track.return_value = [result]
@@ -196,7 +201,9 @@ class TestDetectionLoop:
 
     def test_no_alert_on_plane_detection(self):
         result = _make_mock_result(
-            cls_ids=[2], conf_scores=[0.9], track_ids=[3]  # Plane
+            cls_ids=[2],
+            conf_scores=[0.9],
+            track_ids=[3],  # Plane
         )
         model = MagicMock()
         model.track.return_value = [result]
@@ -207,9 +214,7 @@ class TestDetectionLoop:
 
     def test_alert_respects_cooldown(self):
         """Two drone detections in quick succession should only fire one alert."""
-        result = _make_mock_result(
-            cls_ids=[DRONE_CLASS_ID], conf_scores=[0.9], track_ids=[1]
-        )
+        result = _make_mock_result(cls_ids=[DRONE_CLASS_ID], conf_scores=[0.9], track_ids=[1])
         model = MagicMock()
         model.track.return_value = [result]
         cap = _make_mock_cap(frames=2)
@@ -237,7 +242,9 @@ class TestDetectionLoop:
         model.track.return_value = [result]
         cap = _make_mock_cap(frames=1)
 
-        _, mock_writer_cls = self._run_with_mocks(model, cap, save=False, waitkey_returns=[ord("q")])
+        _, mock_writer_cls = self._run_with_mocks(
+            model, cap, save=False, waitkey_returns=[ord("q")]
+        )
         mock_writer_cls.assert_not_called()
 
     def test_writer_created_with_save(self):
@@ -257,12 +264,14 @@ class TestDetectionLoop:
         model.track.return_value = [result]
         cap = _make_mock_cap(frames=10)  # 10 frames available but q pressed on frame 1
 
-        with patch("detect_drones.cv2.VideoCapture", return_value=cap), \
-             patch("detect_drones.cv2.imshow"), \
-             patch("detect_drones.cv2.waitKey", return_value=ord("q")), \
-             patch("detect_drones.cv2.destroyAllWindows"), \
-             patch("detect_drones.cv2.VideoWriter"), \
-             patch("detect_drones.play_alert"):
+        with (
+            patch("detect_drones.cv2.VideoCapture", return_value=cap),
+            patch("detect_drones.cv2.imshow"),
+            patch("detect_drones.cv2.waitKey", return_value=ord("q")),
+            patch("detect_drones.cv2.destroyAllWindows"),
+            patch("detect_drones.cv2.VideoWriter"),
+            patch("detect_drones.play_alert"),
+        ):
             run(model, source=0, conf=0.35, save=False)
 
         # Only 1 frame should have been processed (q on first waitKey)

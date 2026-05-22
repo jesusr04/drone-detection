@@ -29,7 +29,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "setuptools>=61.0,<78" wheel
           python -m pip install -e . --no-deps
-          python -m pip install pytest ruff numpy
+          python -m pip install pytest ruff numpy opencv-python-headless
 
       - name: Lint
         run: |

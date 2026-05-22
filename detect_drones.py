@@ -93,7 +93,7 @@ def run(model, source, conf: float, save: bool):
             # - A non-drone track needs DRONE_CONFIRM_FRAMES consecutive drone
             #   detections before being promoted, preventing bird→drone false positives.
             locked_cls_ids = []
-            for cls_id, track_id in zip(cls_ids, track_ids):
+            for cls_id, track_id in zip(cls_ids, track_ids, strict=False):
                 if track_id in confirmed_drones:
                     locked_cls_ids.append(DRONE_CLASS_ID)
                 elif cls_id == DRONE_CLASS_ID:
@@ -109,7 +109,7 @@ def run(model, source, conf: float, save: bool):
                     drone_candidate.pop(track_id, None)
                     locked_cls_ids.append(cls_id)
 
-            for locked_cls, conf_score, track_id in zip(locked_cls_ids, confs, track_ids):
+            for locked_cls, conf_score, track_id in zip(locked_cls_ids, confs, track_ids, strict=False):
                 if locked_cls == DRONE_CLASS_ID:
                     print(f"  [DRONE DETECTED]  Track #{track_id}  conf={conf_score:.2f}  frame={frame_idx}")
                     now = time.time()
@@ -123,7 +123,7 @@ def run(model, source, conf: float, save: bool):
         if drone_active:
             last_drone_seen = frame_idx
 
-        for locked_cls, conf_score, track_id, box in zip(locked_cls_ids, confs, track_ids, xyxys):
+        for locked_cls, conf_score, track_id, box in zip(locked_cls_ids, confs, track_ids, xyxys, strict=False):
             x1, y1, x2, y2 = int(box[0]), int(box[1]), int(box[2]), int(box[3])
             cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
 
