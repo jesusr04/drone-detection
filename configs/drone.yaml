@@ -1,6 +1,6 @@
-path: datasets/drones
+path: /Users/tinkerbell/Desktop/hackathon/yolo-mlx/recordings/Drone-detection-1
 train: images/train
-val: images/val
+val: images/valid
 nc: 3
 names:
   0: Bird

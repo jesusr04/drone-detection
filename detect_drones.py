@@ -38,7 +38,7 @@ DRONE_CONFIRM_FRAMES = 4
 DRONE_TRACKER = "configs/dronewatch.yaml"
 
 
-def run(model, source, conf: float, save: bool):
+def run(model, source, conf: float, save: bool, tracker: str = DRONE_TRACKER):
     cap = cv2.VideoCapture(source)
     if not cap.isOpened():
         print(f"Error: cannot open source '{source}'")
@@ -65,12 +65,17 @@ def run(model, source, conf: float, save: bool):
 
     print("DroneWatch active — press q to quit\n")
 
+    SKIP = 2  # run inference every Nth frame to reduce lag on slower hardware
     while True:
         ret, frame = cap.read()
         if not ret:
             break
 
-        results = model.track(frame, tracker=DRONE_TRACKER, conf=conf, persist=True)
+        if frame_idx % SKIP != 0:
+            frame_idx += 1
+            continue
+
+        results = model.track(frame, tracker=tracker, conf=conf, persist=True)
         tracked = results[0]
 
         cls_ids      = []
@@ -117,7 +122,7 @@ def run(model, source, conf: float, save: bool):
                         play_alert()
                         last_alert_time = now
 
-        annotated = np.array(tracked.orig_img)
+        annotated = frame.copy()
         h, w = annotated.shape[:2]
         drone_active = any(c == DRONE_CLASS_ID for c in locked_cls_ids)
         if drone_active:
@@ -152,8 +157,8 @@ def run(model, source, conf: float, save: bool):
         # Persistent status banner — stays visible for 2s after last drone frame
         banner_hold_frames = int(fps * 2)
         if frame_idx - last_drone_seen <= banner_hold_frames:
-            cv2.rectangle(annotated, (0, 0), (w, 44), (0, 0, 180), -1)
-            cv2.putText(annotated, "  DRONE DETECTED", (8, 32),
+            cv2.rectangle(annotated, (0, 0), (w, 44), (0, 140, 0), -1)
+            cv2.putText(annotated, "  !! DRONE DETECTED !!", (8, 32),
                         cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
 
         if writer is not None:
@@ -193,12 +198,17 @@ def main():
         "--save", action="store_true",
         help="Save annotated video to results/drone_detection.mp4"
     )
+    parser.add_argument(
+        "--tracker", default=DRONE_TRACKER,
+        help="Tracker config path (default: configs/dronewatch.yaml). Use 'bytetrack' for faster tracking."
+    )
     args = parser.parse_args()
 
     source = int(args.source) if args.source.isdigit() else args.source
+    tracker = "bytetrack.yaml" if args.tracker == "bytetrack" else args.tracker
     model = YOLO(args.model)
     model.names = {0: "Bird", 1: "Drone", 2: "Plane"}
-    run(model, source, conf=args.conf, save=args.save)
+    run(model, source, conf=args.conf, save=args.save, tracker=tracker)
 
 
 if __name__ == "__main__":
